@@ -1,0 +1,66 @@
+// Renovate config. Renovate runs self-hosted from guettli/gitops
+// (.github/workflows/renovate.yml, job renovate-minisops), in a job of its own
+// with an empty command allowlist: no postUpgradeTasks. Weekly, grouped,
+// 14 days after a release, no automerge.
+//
+// Coverage: Go modules (go.mod and compat/go.mod), GitHub Actions (pinned by
+// commit SHA), the mise tools (mise.toml), the getsops/sops version in
+// upstream.env and the `go run tool@version` pins in prek.toml and scripts/.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", "helpers:pinGitHubActionDigests"],
+  timezone: "Europe/Berlin",
+  schedule: ["before 6am on monday"],
+  minimumReleaseAge: "14 days",
+  prConcurrentLimit: 5,
+  postUpdateOptions: ["gomodTidy"],
+  customManagers: [
+    {
+      // SOPS_VERSION=v3.13.3: the release internal/ is copied from.
+      customType: "regex",
+      managerFilePatterns: ["/^upstream\\.env$/"],
+      matchStrings: ["SOPS_VERSION=(?<currentValue>v\\S+)"],
+      depNameTemplate: "github.com/getsops/sops/v3",
+      datasourceTemplate: "go",
+    },
+    {
+      // go run golang.org/x/tools/cmd/goimports@v0.39.0 and similar.
+      customType: "regex",
+      managerFilePatterns: ["/^prek\\.toml$/", "/^scripts/.+\\.sh$/"],
+      matchStrings: ["go run (?<depName>[a-z0-9.-]+\\.[a-z]+/[^@\\s]+?)(?:/cmd/[^@\\s]+)?@(?<currentValue>v[^\\s\"]+)"],
+      datasourceTemplate: "go",
+    },
+  ],
+  packageRules: [
+    {
+      // One PR for a new sops release: upstream.env, mise.toml (CLI for the
+      // golden files) and compat/go.mod (library for the compat tests).
+      // scripts/sync-upstream.sh fails until all three agree, and CI fails
+      // until someone runs scripts/sync-upstream.sh and scripts/gen-golden.sh
+      // on the branch (see README "Updating to a new sops release").
+      matchPackageNames: ["github.com/getsops/sops/v3", "sops", "getsops/sops"],
+      groupName: "sops",
+    },
+    {
+      // The go line is the minimum Go version for users of the library
+      // (go 1.25.8 like upstream sops). Raising it is a deliberate change.
+      matchManagers: ["gomod"],
+      matchDepTypes: ["golang", "toolchain"],
+      enabled: false,
+    },
+    {
+      matchManagers: ["gomod"],
+      matchPackageNames: ["golang.org/x/**"],
+      groupName: "golang.org/x",
+    },
+    {
+      matchManagers: ["github-actions"],
+      groupName: "actions",
+    },
+    {
+      matchManagers: ["mise", "custom.regex"],
+      matchPackageNames: ["!github.com/getsops/sops/v3", "!sops", "!getsops/sops"],
+      groupName: "tools",
+    },
+  ],
+}

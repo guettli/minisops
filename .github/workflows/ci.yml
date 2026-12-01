@@ -14,9 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Stable Go: golangci-lint needs a newer Go than the go line of go.mod
+      # (the minimum for users). The compat job tests with that minimum.
       - uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
+          go-version: stable
 
       # Installs prek, betterleaks, sops and age from mise.toml. The tests
       # cross-check with the sops CLI (required when CI is set).
@@ -35,11 +37,12 @@ jobs:
 
   compat:
     # minisops against the getsops/sops library (version in compat/go.mod,
-    # bumped by Dependabot) and its test files.
+    # bumped by Renovate) and its test files.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
 
+      # The minimum Go version of go.mod, so the library must build with it.
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod

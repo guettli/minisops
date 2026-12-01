@@ -23,7 +23,7 @@ jobs:
 
       - uses: actions/setup-go@v6
         with:
-          go-version-file: go.mod
+          go-version: stable
 
       # Installs prek and betterleaks from mise.toml (same versions as locally).
       - uses: jdx/mise-action@v5

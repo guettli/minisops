@@ -92,13 +92,14 @@ Tests:
   dependency). It tests in both directions against the getsops/sops library,
   and decrypts upstream's own PGP-encrypted test files: the data key is
   unwrapped with upstream's PGP test key, everything else is done by minisops.
-  Dependabot bumps the sops version there, so new sops releases are tested.
+  Renovate bumps the sops version (upstream.env, mise.toml and compat/go.mod
+  in one PR), so new sops releases are tested.
 
 ## Updating to a new sops release
 
 ```terminal
 # Set the new version in upstream.env, mise.toml (sops) and compat/go.mod
-# (Dependabot opens a PR for compat/go.mod, CI then fails until this is done).
+# (Renovate opens one PR for all three; CI fails until the scripts ran).
 scripts/sync-upstream.sh   # fix patches/, port reimplemented changes, update upstream-reimplemented.sha256
 scripts/gen-golden.sh
 git diff

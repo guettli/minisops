@@ -1,5 +1,5 @@
 // Package compat tests minisops against the getsops/sops library and its
-// test files. The sops version comes from this go.mod (Dependabot bumps it),
+// test files. The sops version comes from this go.mod (Renovate bumps it),
 // so every new sops release is checked.
 package compat
 
