@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # compat/ pins the getsops/sops release minisops is tested against.
+  - package-ecosystem: gomod
+    directories: ["/", "/compat"]
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

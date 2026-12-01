@@ -1,0 +1,80 @@
+diff --git a/internal/stores/stores.go b/internal/stores/stores.go
+index 6fd8537..7b6376c 100644
+--- a/internal/stores/stores.go
++++ b/internal/stores/stores.go
+@@ -128,23 +128,11 @@ func metadataFromInternal(sopsMetadata sops.Metadata) metadata {
+ 	m.ShamirThreshold = sopsMetadata.ShamirThreshold
+ 	if len(sopsMetadata.KeyGroups) == 1 {
+ 		group := sopsMetadata.KeyGroups[0]
+-		m.PGPKeys = pgpKeysFromGroup(group)
+-		m.KMSKeys = kmsKeysFromGroup(group)
+-		m.GCPKMSKeys = gcpkmsKeysFromGroup(group)
+-		m.HCKmsKeys = hckmsKeysFromGroup(group)
+-		m.VaultKeys = vaultKeysFromGroup(group)
+-		m.AzureKeyVaultKeys = azkvKeysFromGroup(group)
+ 		m.AgeKeys = ageKeysFromGroup(group)
+ 	} else {
+ 		for _, group := range sopsMetadata.KeyGroups {
+ 			m.KeyGroups = append(m.KeyGroups, keygroup{
+-				KMSKeys:           kmsKeysFromGroup(group),
+-				PGPKeys:           pgpKeysFromGroup(group),
+-				GCPKMSKeys:        gcpkmsKeysFromGroup(group),
+-				HCKmsKeys:         hckmsKeysFromGroup(group),
+-				VaultKeys:         vaultKeysFromGroup(group),
+-				AzureKeyVaultKeys: azkvKeysFromGroup(group),
+-				AgeKeys:           ageKeysFromGroup(group),
++				AgeKeys: ageKeysFromGroup(group),
+ 			})
+ 		}
+ 	}
+@@ -219,49 +207,8 @@ func (m *metadata) ToInternal() (sops.Metadata, error) {
+ }
+ 
+ func internalGroupFrom(kmsKeys []kmskey, pgpKeys []pgpkey, gcpKmsKeys []gcpkmskey, hckmsKeys []hckmskey, azkvKeys []azkvkey, vaultKeys []vaultkey, ageKeys []agekey) (sops.KeyGroup, error) {
++	// minisops: only age keys are supported, other key types are ignored.
+ 	var internalGroup sops.KeyGroup
+-	for _, kmsKey := range kmsKeys {
+-		k, err := kmsKey.toInternal()
+-		if err != nil {
+-			return nil, err
+-		}
+-		internalGroup = append(internalGroup, k)
+-	}
+-	for _, gcpKmsKey := range gcpKmsKeys {
+-		k, err := gcpKmsKey.toInternal()
+-		if err != nil {
+-			return nil, err
+-		}
+-		internalGroup = append(internalGroup, k)
+-	}
+-	for _, hckmsKey := range hckmsKeys {
+-		k, err := hckmsKey.toInternal()
+-		if err != nil {
+-			return nil, err
+-		}
+-		internalGroup = append(internalGroup, k)
+-	}
+-	for _, azkvKey := range azkvKeys {
+-		k, err := azkvKey.toInternal()
+-		if err != nil {
+-			return nil, err
+-		}
+-		internalGroup = append(internalGroup, k)
+-	}
+-	for _, vaultKey := range vaultKeys {
+-		k, err := vaultKey.toInternal()
+-		if err != nil {
+-			return nil, err
+-		}
+-		internalGroup = append(internalGroup, k)
+-	}
+-	for _, pgpKey := range pgpKeys {
+-		k, err := pgpKey.toInternal()
+-		if err != nil {
+-			return nil, err
+-		}
+-		internalGroup = append(internalGroup, k)
+-	}
+ 	for _, ageKey := range ageKeys {
+ 		k, err := ageKey.toInternal()
+ 		if err != nil {

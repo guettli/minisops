@@ -1,0 +1,4 @@
+# Test identities from getsops/sops age/keysource_test.go (mockIdentity,
+# mockHybridIdentity). Public test keys, never use them for real data.
+AGE-SECRET-KEY-1G0Q5K9TV4REQ3ZSQRMTMG8NSWQGYT0T7TZ33RAZEE0GZYVZN0APSU24RK7
+AGE-SECRET-KEY-PQ-1JPDDEMSK6G9MG0VNJRSA0QKZ05CF4H6TK50YZGDKZKTRGC5Z7KEQUDUPG6

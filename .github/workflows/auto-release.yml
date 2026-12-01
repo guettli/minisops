@@ -1,0 +1,86 @@
+name: Auto Release
+
+on:
+  push:
+    branches: [main]
+  # Manual run, for example after GitHub disabled the schedule for
+  # inactivity and a push to main was missed.
+  workflow_dispatch:
+  schedule:
+    # Every 6 hours — catches unreleased commits if push event was missed
+    - cron: '0 */6 * * *'
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      # Installs prek and betterleaks from mise.toml (same versions as locally).
+      - uses: jdx/mise-action@v5
+
+      - name: Run prek
+        run: prek run --all-files --show-diff-on-failure
+
+      - name: Check if HEAD needs a release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Use --list 'v*' so a non-version tag (e.g. 'latest') never suppresses a release
+          CURRENT_TAG=$(git tag --points-at HEAD --list 'v*' | sort -V | tail -1)
+          if [ -n "$CURRENT_TAG" ]; then
+            # HEAD is tagged — check if the GitHub Release also exists
+            if gh release view "$CURRENT_TAG" > /dev/null 2>&1; then
+              echo "new_release=false" >> "$GITHUB_OUTPUT"
+            else
+              # Tag exists but release is missing — recover by creating the release
+              echo "new_release=true" >> "$GITHUB_OUTPUT"
+              echo "new_tag=$CURRENT_TAG" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            # HEAD is untagged — every merge to main bumps the minor version.
+            # A patch or major release is tagged by hand (the tag on HEAD
+            # makes this job create the release, see above).
+            # Pre-release tags (v1.2.0-rc.1) do not count.
+            LATEST=$(git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' 2>/dev/null || echo 'v0.0.0')
+            MAJOR=$(echo "$LATEST" | cut -d. -f1 | tr -d 'v')
+            MINOR=$(echo "$LATEST" | cut -d. -f2)
+            NEW_TAG="v${MAJOR}.$((MINOR + 1)).0"
+            echo "new_release=true" >> "$GITHUB_OUTPUT"
+            echo "new_tag=$NEW_TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push tag
+        if: steps.check.outputs.new_release == 'true'
+        run: |
+          NEW_TAG="${{ steps.check.outputs.new_tag }}"
+          # Skip if the tag already exists locally (recovery: tag was pushed in a prior failed run)
+          if git tag --list "$NEW_TAG" | grep -q .; then
+            echo "Tag $NEW_TAG already exists, skipping push"
+          else
+            git tag "$NEW_TAG"
+            git push origin "$NEW_TAG"
+          fi
+
+      - name: Create GitHub Release
+        if: steps.check.outputs.new_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.check.outputs.new_tag }}" \
+            --title "${{ steps.check.outputs.new_tag }}" \
+            --generate-notes

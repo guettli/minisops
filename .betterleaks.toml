@@ -1,0 +1,24 @@
+# Betterleaks config, used by the pre-commit hook (see prek.toml).
+# Scan all files: betterleaks dir . --config .betterleaks.toml
+#
+# Inherits the built-in rules and filters. The [[allowlists]] below are added
+# on top of them (unlike a top-level `filter`, which would replace the
+# built-in global filter in betterleaks v1).
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Go tests use fake passwords"
+targetRules = ["generic-api-key", "generic-password", "generic-credential-uri"]
+paths = ['''_test\.go$''']
+
+[[allowlists]]
+description = "Public test keys and fake secrets of getsops/sops (golden files, copied upstream test)"
+targetRules = ["age-secret-key", "private-key", "generic-api-key", "generic-password", "generic-credential-uri"]
+paths = [
+  '''^testdata/upstream-test-keys\.txt$''',
+  '''^testdata/secret\.yaml$''',
+  '''^testdata/golden/''',
+  '''^internal/age/keysource_test\.go$''',
+]
