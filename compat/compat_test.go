@@ -25,16 +25,14 @@ import (
 	uppgp "github.com/getsops/sops/v3/pgp"
 	upshamir "github.com/getsops/sops/v3/shamir"
 	upyaml "github.com/getsops/sops/v3/stores/yaml"
+	upversion "github.com/getsops/sops/v3/version"
 	"github.com/guettli/minisops"
 	"github.com/guettli/minisops/internal/core"
 	"github.com/guettli/minisops/internal/sops"
+	"go.yaml.in/yaml/v3"
 )
 
 const keysFile = "../testdata/upstream-test-keys.txt"
-
-var recipients = []string{
-	"age1lzd99uklcjnc0e7d860axevet2cz99ce9pq6tzuzd05l5nr28ams36nvun",
-}
 
 // upstreamDir is the getsops/sops module in the module cache.
 func upstreamDir(t *testing.T) string {
@@ -59,36 +57,84 @@ func setKeyFileEnv(t *testing.T) {
 	t.Setenv("SOPS_AGE_KEY_FILE", abs)
 }
 
-func plaintexts(t *testing.T) map[string][]byte {
+type rule struct {
+	Age                     string `yaml:"age"`
+	UnencryptedSuffix       string `yaml:"unencrypted_suffix"`
+	EncryptedSuffix         string `yaml:"encrypted_suffix"`
+	UnencryptedRegex        string `yaml:"unencrypted_regex"`
+	EncryptedRegex          string `yaml:"encrypted_regex"`
+	UnencryptedCommentRegex string `yaml:"unencrypted_comment_regex"`
+	EncryptedCommentRegex   string `yaml:"encrypted_comment_regex"`
+	MACOnlyEncrypted        bool   `yaml:"mac_only_encrypted"`
+	KeyGroups               []any  `yaml:"key_groups"`
+}
+
+type testCase struct {
+	name  string
+	plain []byte
+	opts  minisops.EncryptOptions
+}
+
+// testCases: every golden plaintext in every golden mode that
+// EncryptOptions can express (see scripts/gen-golden.sh).
+func testCases(t *testing.T) []testCase {
 	t.Helper()
 
-	files, err := filepath.Glob("../testdata/golden/age/*.default.plain.yaml")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("no golden files: %v", err)
+	modes, err := filepath.Glob("../testdata/golden/modes/*.yaml")
+	if err != nil || len(modes) == 0 {
+		t.Fatalf("no golden modes: %v", err)
 	}
 
-	m := map[string][]byte{}
+	var cases []testCase
 
-	for _, f := range files {
-		b, err := os.ReadFile(f)
+	for _, m := range modes {
+		b, err := os.ReadFile(m)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		m[filepath.Base(f)] = b
+		var r rule
+
+		err = yaml.Unmarshal(b, &r)
+		if err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+
+		if len(r.KeyGroups) > 0 {
+			continue
+		}
+
+		mode := strings.TrimSuffix(filepath.Base(m), ".yaml")
+
+		plains, err := filepath.Glob("../testdata/golden/age/*." + mode + ".plain.yaml")
+		if err != nil || len(plains) == 0 {
+			t.Fatalf("no golden files for %s: %v", mode, err)
+		}
+
+		for _, p := range plains {
+			plain, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			cases = append(cases, testCase{
+				name:  filepath.Base(p),
+				plain: plain,
+				opts: minisops.EncryptOptions{
+					Recipients:              strings.Split(r.Age, ","),
+					UnencryptedSuffix:       r.UnencryptedSuffix,
+					EncryptedSuffix:         r.EncryptedSuffix,
+					UnencryptedRegex:        r.UnencryptedRegex,
+					EncryptedRegex:          r.EncryptedRegex,
+					UnencryptedCommentRegex: r.UnencryptedCommentRegex,
+					EncryptedCommentRegex:   r.EncryptedCommentRegex,
+					MACOnlyEncrypted:        r.MACOnlyEncrypted,
+				},
+			})
+		}
 	}
 
-	return m
-}
-
-func options() map[string]minisops.EncryptOptions {
-	regex := "^(data|stringData|hello|example_.*|.*key.*)$"
-
-	return map[string]minisops.EncryptOptions{
-		"default": {Recipients: recipients},
-		"regex":   {Recipients: recipients, EncryptedRegex: regex},
-		"maconly": {Recipients: recipients, EncryptedRegex: regex, MACOnlyEncrypted: true},
-	}
+	return cases
 }
 
 // TestUpstreamDecryptsMinisops: the sops library decrypts what minisops
@@ -96,21 +142,19 @@ func options() map[string]minisops.EncryptOptions {
 func TestUpstreamDecryptsMinisops(t *testing.T) {
 	setKeyFileEnv(t)
 
-	for name, plain := range plaintexts(t) {
-		for mode, opts := range options() {
-			enc, err := minisops.EncryptYAML(plain, opts)
-			if err != nil {
-				t.Fatalf("%s/%s: %v", name, mode, err)
-			}
+	for _, tc := range testCases(t) {
+		enc, err := minisops.EncryptYAML(tc.plain, tc.opts)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
 
-			got, err := decrypt.Data(enc, "yaml")
-			if err != nil {
-				t.Fatalf("%s/%s: upstream decrypt: %v\n%s", name, mode, err, enc)
-			}
+		got, err := decrypt.Data(enc, "yaml")
+		if err != nil {
+			t.Fatalf("%s: upstream decrypt: %v\n%s", tc.name, err, enc)
+		}
 
-			if !bytes.Equal(got, plain) {
-				t.Errorf("%s/%s: got:\n%s\nwant:\n%s", name, mode, got, plain)
-			}
+		if !bytes.Equal(got, tc.plain) {
+			t.Errorf("%s: got:\n%s\nwant:\n%s", tc.name, got, tc.plain)
 		}
 	}
 }
@@ -120,21 +164,19 @@ func TestUpstreamDecryptsMinisops(t *testing.T) {
 func TestMinisopsDecryptsUpstream(t *testing.T) {
 	setKeyFileEnv(t)
 
-	for name, plain := range plaintexts(t) {
-		for mode, opts := range options() {
-			enc, err := upstreamEncrypt(plain, opts)
-			if err != nil {
-				t.Fatalf("%s/%s: upstream encrypt: %v", name, mode, err)
-			}
+	for _, tc := range testCases(t) {
+		enc, err := upstreamEncrypt(tc.plain, tc.opts)
+		if err != nil {
+			t.Fatalf("%s: upstream encrypt: %v", tc.name, err)
+		}
 
-			got, err := minisops.DecryptYAML(enc)
-			if err != nil {
-				t.Fatalf("%s/%s: %v\n%s", name, mode, err, enc)
-			}
+		got, err := minisops.DecryptYAML(enc)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", tc.name, err, enc)
+		}
 
-			if !bytes.Equal(got, plain) {
-				t.Errorf("%s/%s: got:\n%s\nwant:\n%s", name, mode, got, plain)
-			}
+		if !bytes.Equal(got, tc.plain) {
+			t.Errorf("%s: got:\n%s\nwant:\n%s", tc.name, got, tc.plain)
 		}
 	}
 }
@@ -157,19 +199,24 @@ func upstreamEncrypt(plain []byte, opts minisops.EncryptOptions) ([]byte, error)
 		group = append(group, k)
 	}
 
-	unencryptedSuffix := ""
-	if opts.EncryptedRegex == "" {
+	unencryptedSuffix := opts.UnencryptedSuffix
+	if opts.UnencryptedSuffix == "" && opts.EncryptedSuffix == "" && opts.UnencryptedRegex == "" &&
+		opts.EncryptedRegex == "" && opts.UnencryptedCommentRegex == "" && opts.EncryptedCommentRegex == "" {
 		unencryptedSuffix = upsops.DefaultUnencryptedSuffix
 	}
 
 	tree := upsops.Tree{
 		Branches: branches,
 		Metadata: upsops.Metadata{
-			KeyGroups:         []upsops.KeyGroup{group},
-			UnencryptedSuffix: unencryptedSuffix,
-			EncryptedRegex:    opts.EncryptedRegex,
-			MACOnlyEncrypted:  opts.MACOnlyEncrypted,
-			Version:           "3",
+			KeyGroups:               []upsops.KeyGroup{group},
+			UnencryptedSuffix:       unencryptedSuffix,
+			EncryptedSuffix:         opts.EncryptedSuffix,
+			UnencryptedRegex:        opts.UnencryptedRegex,
+			EncryptedRegex:          opts.EncryptedRegex,
+			UnencryptedCommentRegex: opts.UnencryptedCommentRegex,
+			EncryptedCommentRegex:   opts.EncryptedCommentRegex,
+			MACOnlyEncrypted:        opts.MACOnlyEncrypted,
+			Version:                 upversion.Version,
 		},
 	}
 

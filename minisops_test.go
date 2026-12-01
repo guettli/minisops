@@ -5,18 +5,76 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"filippo.io/age"
 	"github.com/guettli/minisops"
+	"go.yaml.in/yaml/v3"
 )
 
 const keysFile = "testdata/upstream-test-keys.txt"
 
-// Recipients of the identities in keysFile (age-keygen -y).
-var testRecipients = []string{
-	"age1lzd99uklcjnc0e7d860axevet2cz99ce9pq6tzuzd05l5nr28ams36nvun",
+// X25519 recipient of the first identity in keysFile (age-keygen -y). The
+// post-quantum recipient is read from testdata/golden/modes/default.yaml.
+const x25519Recipient = "age1lzd99uklcjnc0e7d860axevet2cz99ce9pq6tzuzd05l5nr28ams36nvun"
+
+var testRecipients = []string{x25519Recipient}
+
+// rule is a creation rule of .sops.yaml, as written by scripts/gen-golden.sh
+// to testdata/golden/modes/MODE.yaml.
+//
+//nolint:tagliatelle // the keys of .sops.yaml creation rules
+type rule struct {
+	Age                     string `yaml:"age"`
+	UnencryptedSuffix       string `yaml:"unencrypted_suffix"`
+	EncryptedSuffix         string `yaml:"encrypted_suffix"`
+	UnencryptedRegex        string `yaml:"unencrypted_regex"`
+	EncryptedRegex          string `yaml:"encrypted_regex"`
+	UnencryptedCommentRegex string `yaml:"unencrypted_comment_regex"`
+	EncryptedCommentRegex   string `yaml:"encrypted_comment_regex"`
+	MACOnlyEncrypted        bool   `yaml:"mac_only_encrypted"`
+	KeyGroups               []any  `yaml:"key_groups"`
+}
+
+// encryptModes returns the golden modes that EncryptOptions can express
+// (not key groups), with the same options as the creation rule.
+func encryptModes(t *testing.T) map[string]minisops.EncryptOptions {
+	t.Helper()
+
+	files, err := filepath.Glob("testdata/golden/modes/*.yaml")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no golden modes, run scripts/gen-golden.sh: %v", err)
+	}
+
+	modes := map[string]minisops.EncryptOptions{}
+
+	for _, f := range files {
+		var r rule
+
+		err := yaml.Unmarshal(readFile(t, f), &r)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+
+		if len(r.KeyGroups) > 0 {
+			continue
+		}
+
+		modes[strings.TrimSuffix(filepath.Base(f), ".yaml")] = minisops.EncryptOptions{
+			Recipients:              strings.Split(r.Age, ","),
+			UnencryptedSuffix:       r.UnencryptedSuffix,
+			EncryptedSuffix:         r.EncryptedSuffix,
+			UnencryptedRegex:        r.UnencryptedRegex,
+			EncryptedRegex:          r.EncryptedRegex,
+			UnencryptedCommentRegex: r.UnencryptedCommentRegex,
+			EncryptedCommentRegex:   r.EncryptedCommentRegex,
+			MACOnlyEncrypted:        r.MACOnlyEncrypted,
+		}
+	}
+
+	return modes
 }
 
 func identities(t *testing.T) []age.Identity {
@@ -100,6 +158,28 @@ func TestDecryptGolden_EachIdentity(t *testing.T) {
 	}
 }
 
+// TestDecryptGolden_ShamirNeedsBothGroups: with two key groups and
+// threshold 2, one identity alone must not decrypt.
+func TestDecryptGolden_ShamirNeedsBothGroups(t *testing.T) {
+	t.Parallel()
+
+	enc := readFile(t, "testdata/golden/age/secret.shamir.sops.yaml")
+
+	ids := identities(t)
+
+	for i, id := range ids {
+		_, err := minisops.DecryptYAML(enc, id)
+		if err == nil {
+			t.Errorf("identity %d alone decrypted a file with two key groups", i)
+		}
+	}
+
+	_, err := minisops.DecryptYAML(enc, ids...)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestDecryptGolden_IdentitiesFromEnv: without identities, they are loaded
 // like the sops CLI does.
 func TestDecryptGolden_IdentitiesFromEnv(t *testing.T) {
@@ -116,35 +196,27 @@ func TestDecryptGolden_IdentitiesFromEnv(t *testing.T) {
 	}
 }
 
-func encryptModes() map[string]minisops.EncryptOptions {
-	regex := "^(data|stringData|hello|example_.*|.*key.*)$"
-
-	return map[string]minisops.EncryptOptions{
-		"default": {Recipients: testRecipients},
-		"regex":   {Recipients: testRecipients, EncryptedRegex: regex},
-		"maconly": {Recipients: testRecipients, EncryptedRegex: regex, MACOnlyEncrypted: true},
-	}
-}
-
-// TestEncryptRoundtrip encrypts the golden plaintexts with minisops, then
-// decrypts them with minisops and (if available) with the sops CLI.
+// TestEncryptRoundtrip encrypts the golden plaintexts with minisops (in all
+// golden modes), then decrypts them with minisops and (if available) with
+// the sops CLI. The structure of the encrypted file (which values are
+// encrypted, their types, the metadata) must equal the file of `sops encrypt`.
 func TestEncryptRoundtrip(t *testing.T) {
 	t.Parallel()
 
 	ids := identities(t)
 	sopsBin := sopsBinary(t)
 
-	plains, err := filepath.Glob("testdata/golden/age/*.default.plain.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	for mode, opts := range encryptModes(t) {
+		encFiles, err := filepath.Glob("testdata/golden/age/*." + mode + ".sops.yaml")
+		if err != nil || len(encFiles) == 0 {
+			t.Fatalf("no golden files for mode %s: %v", mode, err)
+		}
 
-	for _, plainFile := range plains {
-		plain := readFile(t, plainFile)
-
-		for mode, opts := range encryptModes() {
-			t.Run(filepath.Base(plainFile)+"/"+mode, func(t *testing.T) {
+		for _, encFile := range encFiles {
+			t.Run(filepath.Base(encFile), func(t *testing.T) {
 				t.Parallel()
+
+				plain := readFile(t, strings.TrimSuffix(encFile, ".sops.yaml")+".plain.yaml")
 
 				enc, err := minisops.EncryptYAML(plain, opts)
 				if err != nil {
@@ -160,6 +232,11 @@ func TestEncryptRoundtrip(t *testing.T) {
 					t.Fatalf("minisops roundtrip differs. got:\n%s\nwant:\n%s", got, plain)
 				}
 
+				gotMasked, wantMasked := maskRandom(enc), maskRandom(readFile(t, encFile))
+				if gotMasked != wantMasked {
+					t.Fatalf("structure differs from sops encrypt. got:\n%s\nwant:\n%s", gotMasked, wantMasked)
+				}
+
 				if sopsBin == "" {
 					return
 				}
@@ -171,6 +248,21 @@ func TestEncryptRoundtrip(t *testing.T) {
 			})
 		}
 	}
+}
+
+var (
+	encValue    = regexp.MustCompile(`ENC\[AES256_GCM,data:[^,]*,iv:[^,]*,tag:[^,]*,type:(\w+)\]`)
+	ageArmor    = regexp.MustCompile(`(?s)-----BEGIN AGE ENCRYPTED FILE-----.*?-----END AGE ENCRYPTED FILE-----`)
+	lastModTime = regexp.MustCompile(`lastmodified: "[^"]*"`)
+)
+
+// maskRandom removes what differs on every encryption: ciphertexts, IVs,
+// tags, the encrypted data keys and the timestamp.
+func maskRandom(enc []byte) string {
+	s := encValue.ReplaceAllString(string(enc), "ENC[type:$1]")
+	s = ageArmor.ReplaceAllString(s, "AGE")
+
+	return lastModTime.ReplaceAllString(s, "lastmodified: X")
 }
 
 // sopsBinary returns the sops CLI, or "" if it is not installed. In CI it

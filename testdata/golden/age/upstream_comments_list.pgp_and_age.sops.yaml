@@ -1,0 +1,35 @@
+lorem:
+    - ENC[AES256_GCM,data:p/W+,iv:BSVbT0QVhDcXgCkEC0xlZz3SV9Km9CHpb3k60YU8gjo=,tag:lx1CLWhvp44WKHrpRTTeXQ==,type:str]
+    - ENC[AES256_GCM,data:ogcSEtk1rYDVE9s+UYTEMzs=,iv:63fwZ7O0D5L42YzInknfJ6CKVopZFSiWrtbX5Iu8AcE=,tag:PdNABX/jV2Qo3MuYtzXd8A==,type:comment]
+    - ENC[AES256_GCM,data:gTLF,iv:29G+J4IRVRoWm8Xh3ObZGHw/iaoElS1cC6BBIo8GJxI=,tag:WFgeogievDrYcZ6r/4y7hw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBHRU1vT0hiQUJsVVV5R1RE
+            MG5NdTVYN2lYb2pEQSs0Y0ozTm9ud1c5a0ZBCnVjTE9qdnRKeFRtSzBkUU9VWTNG
+            czgraTZNbUExenVTT0VzcHlPMWFGRUEKLS0tIHNxRnU5R1NSQ0FQbEVDOGN0UmVY
+            bmQxeDFMc2QvVWl2S3ljWjE5d21Hc3cKJdWcHOxdnLWnU95DK4jBxAVMoeXVzsQQ
+            riE9SDuVcvWxgdRvYMnO4ebS+Y6uJ5ACTl2ITsqsnW5fcNj8BSeGvA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1lzd99uklcjnc0e7d860axevet2cz99ce9pq6tzuzd05l5nr28ams36nvun
+    lastmodified: "2026-12-01T04:20:32Z"
+    mac: ENC[AES256_GCM,data:CGXaTlszBpdr9YgSld8QjBYGA4dL3jT5L7vwnvHt5AG9qX24pk5EtqnWS3yQ8gft1cPgY7Pa5/qHetw/lfJeayVhrfosoMXkP8q68qXaPpt7XMZ0oCnVsXC/ksmLJqhfOPA0t9eQ8rm4Ruosr/DyQXWPD3S1zFpE2IgEnmJ3/n8=,iv:0pCmyDGwUwch7Ozt0hNH6dRQ98iiV7v8EsJpwequ0qA=,tag:iK4yuCzga6TKBE8LcFpxQQ==,type:str]
+    pgp:
+        - created_at: "2026-12-01T04:20:32Z"
+          enc: |-
+            -----BEGIN PGP MESSAGE-----
+
+            hQEMAyUpShfNkFB/AQgAsKeo4XzsmHWfKdhONc7qcIDqsoCBOWyGtY92u+ICuWR9
+            XcZE2Qrm0n8zk3nuPsVCcazma5o4nRRBSDeKagJDuReUyvOQyeC57BkSrJTTUkM6
+            l3rDkWPGuhiAcomfqQOu1fpcaGZR7KOy+MsipRH+FBOl7fqIa+a8QBEQ2DYSVFki
+            VywofjYKiWvL7HH2ga0NE6DPhtt3hQrPMSPwwik09RBjk9nEZUeJHJYVEaLxe/MK
+            ahOE1t5uBPwJ9H/JuVjxe0N1g9Wvu9zM43AjZYSro7lKnVZEtnbL9cuB1XdxiLYl
+            62Vtyqf8VKKEXxMFdVI2Ki7eWPbmHkSggcy37qp1A9JeATzDoqAG1Ao9EYLjLWp3
+            LCpSFoEv2zjldFA8AQ8cQPrKtdjlzyM+IVAM8Txn4uvpAz4Rj0EZmKk111HPKwFZ
+            4z9DQSrDjWW25wAgmKAfWJWYqN+YGNaNe8R0higi/g==
+            =vl1e
+            -----END PGP MESSAGE-----
+          fp: FBC7B9E2A4F9289AC0C1D4843D16CEE4A27381B4
+    unencrypted_suffix: _unencrypted
+    version: 3.13.3

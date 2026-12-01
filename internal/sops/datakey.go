@@ -4,6 +4,7 @@ package sops
 // (UpdateMasterKeysWithKeyServices, GetDataKeyWithKeyServices, ...), which
 // pull in gRPC. The logic is the same, but the master keys are called
 // directly, like upstream's local key service does.
+// Derived from https://github.com/getsops/sops/blob/v3.13.3/sops.go (MPL-2.0).
 
 import (
 	"crypto/rand"

@@ -1,6 +1,6 @@
 module github.com/guettli/minisops
 
-go 1.27.0
+go 1.25.8
 
 require (
 	filippo.io/age v1.3.1

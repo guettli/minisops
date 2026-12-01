@@ -77,7 +77,7 @@ func EncryptYAML(plaintext []byte, opts EncryptOptions) ([]byte, error) {
 		return nil, err
 	}
 
-	// Like EncryptTree in upstream cmd/sops/common/common.go.
+	// Like EncryptTree in https://github.com/getsops/sops/blob/v3.13.3/cmd/sops/common/common.go (MPL-2.0).
 	cipher := aes.NewCipher()
 
 	mac, err := tree.Encrypt(dataKey, cipher)
@@ -99,6 +99,9 @@ func EncryptYAML(plaintext []byte, opts EncryptOptions) ([]byte, error) {
 // identities, they are loaded like the sops CLI does: SOPS_AGE_KEY,
 // SOPS_AGE_KEY_FILE, SOPS_AGE_KEY_CMD, SOPS_AGE_SSH_PRIVATE_KEY_FILE,
 // ~/.ssh/id_ed25519 and the default keys.txt in the user config dir.
+// Like with the sops CLI, that may run SOPS_AGE_KEY_CMD (once per age key of
+// the file) and ask on the terminal for the passphrase of an encrypted key.
+// Pass identities to avoid both.
 func DecryptYAML(ciphertext []byte, identities ...age.Identity) ([]byte, error) {
 	return core.DecryptYAML(ciphertext, func(tree *sops.Tree) {
 		if len(identities) == 0 {
@@ -145,7 +148,7 @@ func metadataFromOptions(opts EncryptOptions) (sops.Metadata, error) {
 		group = append(group, key)
 	}
 
-	// Same rule as configFromRule in upstream config/config.go.
+	// Same rule as configFromRule in https://github.com/getsops/sops/blob/v3.13.3/config/config.go.
 	rules := 0
 
 	for _, rule := range []string{

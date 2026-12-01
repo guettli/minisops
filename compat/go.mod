@@ -2,7 +2,7 @@
 // so users of minisops never download the sops dependencies.
 module github.com/guettli/minisops/compat
 
-go 1.27.0
+go 1.25.8
 
 replace github.com/guettli/minisops => ../
 
@@ -10,6 +10,7 @@ require (
 	github.com/ProtonMail/go-crypto v1.4.1
 	github.com/getsops/sops/v3 v3.13.3
 	github.com/guettli/minisops v0.0.0-00010101000000-000000000000
+	go.yaml.in/yaml/v3 v3.0.4
 )
 
 require (
@@ -119,7 +120,6 @@ require (
 	go.opentelemetry.io/otel/sdk v1.44.0 // indirect
 	go.opentelemetry.io/otel/sdk/metric v1.44.0 // indirect
 	go.opentelemetry.io/otel/trace v1.44.0 // indirect
-	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	golang.org/x/crypto v0.54.0 // indirect
 	golang.org/x/net v0.57.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect

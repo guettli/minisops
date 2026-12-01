@@ -18,8 +18,8 @@ still compile all of them and get their CVE reports. See
 
 | | getsops/sops/v3 | minisops |
 |---|---|---|
-| non-std Go packages | ~600 | 36 |
-| minimal binary (stripped) | ~64 MB | ~5 MB |
+| non-std Go packages (`go list -deps`) | 770 (`decrypt` package) | 36 |
+| minimal decrypt binary (stripped) | 43.7 MB | 5.4 MB |
 | key backends | all | age (X25519, post-quantum hybrid, SSH, plugins) |
 | file formats | YAML, JSON, dotenv, INI, binary | YAML |
 
@@ -67,16 +67,27 @@ getsops/sops by [`scripts/sync-upstream.sh`](scripts/sync-upstream.sh):
 
 Each copied file starts with a link to its upstream source. The upstream
 version is in [`upstream.env`](upstream.env). CI checks that `internal/`
-equals the output of the script.
+equals the output of the script. The script fails if:
+
+- a patch or a dropped declaration no longer applies,
+- upstream added a file in a copied directory,
+- upstream changed the code that minisops reimplements (hashes in
+  [`upstream-reimplemented.sha256`](upstream-reimplemented.sha256)),
+- the sops version in `mise.toml` or `compat/go.mod` differs from `upstream.env`.
 
 Tests:
 
 - The unit tests of getsops/sops for the copied code.
 - `testdata/golden/age/`: upstream's plaintext test files (and a Kubernetes
-  Secret), encrypted by the real `sops` CLI with upstream's age test keys,
-  plus what `sops decrypt` returns. minisops must decrypt them to the same
-  bytes. [`scripts/gen-golden.sh`](scripts/gen-golden.sh) regenerates them.
-- minisops encrypts the same files, `sops decrypt` (CLI) must read them.
+  Secret), encrypted by the real `sops` CLI with upstream's age test keys
+  (X25519 and post-quantum), plus what `sops decrypt` returns. One set per
+  creation rule in `testdata/golden/modes/`: every encryption rule,
+  `mac_only_encrypted`, Shamir with two key groups, and an age key next to a
+  PGP key. minisops must decrypt them to the same bytes.
+  [`scripts/gen-golden.sh`](scripts/gen-golden.sh) regenerates them.
+- minisops encrypts the same plaintexts with the same rules. `sops decrypt`
+  (CLI) must read them, and the files must equal those of `sops encrypt`
+  except for ciphertexts, IVs, encrypted data keys and the timestamp.
 - [`compat/`](compat) is a separate Go module (so you never download it as a
   dependency). It tests in both directions against the getsops/sops library,
   and decrypts upstream's own PGP-encrypted test files: the data key is
@@ -86,9 +97,10 @@ Tests:
 ## Updating to a new sops release
 
 ```terminal
-# edit SOPS_VERSION in upstream.env, then:
-scripts/sync-upstream.sh   # fails if a patch or a dropped declaration no longer applies
-scripts/gen-golden.sh      # also bump sops in mise.toml
+# Set the new version in upstream.env, mise.toml (sops) and compat/go.mod
+# (Dependabot opens a PR for compat/go.mod, CI then fails until this is done).
+scripts/sync-upstream.sh   # fix patches/, port reimplemented changes, update upstream-reimplemented.sha256
+scripts/gen-golden.sh
 git diff
 ```
 
@@ -103,3 +115,5 @@ git diff
 
 [MPL-2.0](LICENSE), like getsops/sops, whose code is in `internal/`.
 `internal/shamir` is from HashiCorp Vault, see its [LICENSE](internal/shamir/LICENSE).
+Parts of `internal/age` are from [age](https://github.com/FiloSottile/age)
+(BSD-3-Clause), see [LICENSE-age](internal/age/LICENSE-age).

@@ -59,19 +59,36 @@ done
 
 cp testdata/secret.yaml "$tmp/in/secret.yaml"
 
-# mode -> extra lines for the creation rule in .sops.yaml
+# mode -> creation rule for .sops.yaml. testdata/golden/modes/MODE.yaml keeps
+# the rule; minisops_test.go encrypts with the same options and compares the
+# structure of the output with the golden file.
+r1=${recipients%%,*}
+r2=${recipients#*,}
+pgp_fp=FBC7B9E2A4F9289AC0C1D4843D16CEE4A27381B4
+regex='^(data|stringData|hello|example_.*|.*key.*)$'
 declare -A modes=(
-	[default]=""
-	[regex]="encrypted_regex: ^(data|stringData|hello|example_.*|.*key.*)$"
-	[maconly]=$'encrypted_regex: ^(data|stringData|hello|example_.*|.*key.*)$\n    mac_only_encrypted: true'
+	[default]="age: $recipients"
+	[regex]=$'age: '"$recipients"$'\nencrypted_regex: '"$regex"
+	[maconly]=$'age: '"$recipients"$'\nencrypted_regex: '"$regex"$'\nmac_only_encrypted: true'
+	[unencrypted_regex]=$'age: '"$recipients"$'\nunencrypted_regex: ^(hello|example_key|.*name.*)$'
+	[encrypted_suffix]=$'age: '"$recipients"$'\nencrypted_suffix: _key'
+	[unencrypted_suffix]=$'age: '"$recipients"$'\nunencrypted_suffix: _array'
+	[encrypted_comment_regex]=$'age: '"$recipients"$'\nencrypted_comment_regex: this-is'
+	[unencrypted_comment_regex]=$'age: '"$recipients"$'\nunencrypted_comment_regex: this-is'
+	# Not reachable via EncryptOptions, decrypt only: Shamir with two
+	# groups, and an age key next to a PGP key.
+	[shamir]=$'shamir_threshold: 2\nkey_groups:\n  - age: ['"$r1"$']\n  - age: ['"$r2"$']'
+	[pgp_and_age]=$'key_groups:\n  - age: ['"$r1"$']\n    pgp: ['"$pgp_fp"$']'
 )
 
+mkdir -p testdata/golden/modes
 for mode in "${!modes[@]}"; do
-	cat >"$tmp/in/.sops.yaml" <<EOF
-creation_rules:
-  - age: $recipients
-    ${modes[$mode]}
-EOF
+	echo "${modes[$mode]}" >"testdata/golden/modes/$mode.yaml"
+	{
+		echo "creation_rules:"
+		echo "  - path_regex: .*"
+		sed 's/^/    /' "testdata/golden/modes/$mode.yaml"
+	} >"$tmp/in/.sops.yaml"
 	for in in "$tmp"/in/*.yaml; do
 		name=$(basename "$in" .yaml)
 		enc=testdata/golden/age/$name.$mode.sops.yaml

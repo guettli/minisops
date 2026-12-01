@@ -14,7 +14,7 @@ import (
 )
 
 // DecryptYAML decrypts and verifies the MAC, like DataWithFormat in
-// upstream decrypt/decrypt.go. prepare is called after loading, before the
+// https://github.com/getsops/sops/blob/v3.13.3/decrypt/decrypt.go (MPL-2.0). prepare is called after loading, before the
 // data key is decrypted.
 func DecryptYAML(ciphertext []byte, prepare func(*sops.Tree)) ([]byte, error) {
 	store := yaml.NewStore(&config.YAMLStoreConfig{})

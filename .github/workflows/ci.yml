@@ -26,6 +26,10 @@ jobs:
         # Fails if a hook changed files (go mod tidy, sync-upstream.sh).
         run: prek run --all-files --show-diff-on-failure
 
+      - name: No untracked files
+        # prek's check only sees changes of tracked files.
+        run: test -z "$(git status --porcelain)" || { git status --short; exit 1; }
+
       - name: Test with race detector
         run: go test -race ./...
 
