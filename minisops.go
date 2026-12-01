@@ -82,7 +82,8 @@ func EncryptYAML(plaintext []byte, opts EncryptOptions) ([]byte, error) {
 
 	mac, err := tree.Encrypt(dataKey, cipher)
 	if err != nil {
-		return nil, fmt.Errorf("encrypting: %w", err)
+		// Not wrapped: the error of the sops code can quote a value.
+		return nil, errors.New("encrypting: a value has a type sops cannot encrypt, or an encrypted comment matches UnencryptedCommentRegex")
 	}
 
 	tree.Metadata.LastModified = time.Now().UTC()

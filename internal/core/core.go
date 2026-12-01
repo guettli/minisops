@@ -13,6 +13,12 @@ import (
 	"github.com/guettli/minisops/internal/stores/yaml"
 )
 
+// ErrInvalidValue replaces the error of the sops code for a value that
+// cannot be decrypted: that error quotes the value ("Input string hunter2
+// does not match sops' data format"), which can be a plaintext secret that
+// was added to an encrypted file by hand.
+var ErrInvalidValue = errors.New("decrypting: a value is not valid SOPS ciphertext (added or edited by hand?)")
+
 // DecryptYAML decrypts and verifies the MAC, like DataWithFormat in
 // https://github.com/getsops/sops/blob/v3.13.3/decrypt/decrypt.go (MPL-2.0). prepare is called after loading, before the
 // data key is decrypted.
@@ -35,7 +41,7 @@ func DecryptYAML(ciphertext []byte, prepare func(*sops.Tree)) ([]byte, error) {
 
 	mac, err := tree.Decrypt(dataKey, cipher)
 	if err != nil {
-		return nil, fmt.Errorf("decrypting: %w", err)
+		return nil, ErrInvalidValue
 	}
 
 	fileMAC, err := cipher.Decrypt(tree.Metadata.MessageAuthenticationCode, dataKey, tree.Metadata.LastModified.Format(time.RFC3339))

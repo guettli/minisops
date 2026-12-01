@@ -418,3 +418,25 @@ func TestDecrypt_WrongIdentity(t *testing.T) {
 		t.Fatal("want error for a wrong identity")
 	}
 }
+
+// TestDecrypt_ErrorHidesValues: a plaintext value added to an encrypted
+// file by hand must not show up in the error.
+func TestDecrypt_ErrorHidesValues(t *testing.T) {
+	t.Parallel()
+
+	enc := readFile(t, "testdata/golden/age/secret.regex.sops.yaml")
+
+	edited := bytes.Replace(enc, []byte("stringData:\n"), []byte("stringData:\n    added: hunter2-plaintext\n"), 1)
+	if bytes.Equal(edited, enc) {
+		t.Fatalf("no stringData in:\n%s", enc)
+	}
+
+	_, err := minisops.DecryptYAML(edited, identities(t)...)
+	if err == nil {
+		t.Fatal("want error")
+	}
+
+	if strings.Contains(err.Error(), "hunter2") {
+		t.Fatalf("error leaks the value: %v", err)
+	}
+}
