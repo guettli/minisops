@@ -13,7 +13,7 @@ cd "$repo"
 # shellcheck source=../upstream.env
 source upstream.env
 
-goimports="go run golang.org/x/tools/cmd/goimports@v0.39.0"
+goimports="go run golang.org/x/tools/cmd/goimports@v0.53.0"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
